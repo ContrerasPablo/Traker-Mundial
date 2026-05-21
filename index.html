@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mundial 2026 - Tracker Familiar</title>
+    <style>
+        :root {
+            --bg-color: #080f0a;
+            --card-bg: #111e14;
+            --text-color: #ffffff;
+            --accent-color: #00e676;
+            --missing-color: #1a291e;
+            --font-main: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 10px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-main);
+            padding-bottom: 30px;
+            -webkit-tap-highlight-color: transparent; 
+        }
+
+        header {
+            position: sticky;
+            top: 0;
+            background-color: var(--bg-color);
+            z-index: 10;
+            padding: 10px 0;
+            border-bottom: 2px solid var(--accent-color);
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.3rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stats {
+            font-size: 0.9rem;
+            margin: 5px 0 10px 0;
+            color: #b3ffcc;
+            font-weight: bold;
+        }
+
+        .filters {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 5px;
+        }
+
+        .filter-btn {
+            background-color: var(--missing-color);
+            border: 1px solid var(--accent-color);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .filter-btn.active {
+            background-color: var(--accent-color);
+            color: black;
+        }
+
+        #album-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .section-row {
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 15px;
+            cursor: pointer;
+            user-select: none;
+            background-color: rgba(255,255,255,0.02);
+        }
+
+        .section-header:active {
+            background-color: rgba(255,255,255,0.08);
+        }
+
+        .section-title {
+            font-size: 1rem;
+            font-weight: bold;
+            color: var(--accent-color);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-counter {
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        .section-content {
+            display: none;
+            padding: 12px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .section-row.open .section-content {
+            display: block;
+        }
+
+        .stickers-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+
+        .sticker {
+            background-color: var(--missing-color);
+            border-radius: 6px;
+            padding: 12px 0;
+            text-align: center;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #fff;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.1s ease;
+        }
+
+        .sticker.owned {
+            background-color: var(--accent-color);
+            color: #000000;
+        }
+
+        body.filter-missing .sticker.owned { display: none; }
+        body.filter-owned .sticker:not(.owned) { display: none; }
+        body.filter-missing .section-row.completed { display: none; }
+        body.filter-owned .section-row.empty { display: none; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Mundial 2026 Tracker 👥</h1>
+        <div class="stats" id="stats-counter">Sincronizando con la nube...</div>
+        
+        <div class="filters">
+            <button class="filter-btn active" id="btn-all">Todas</button>
+            <button class="filter-btn" id="btn-missing">Faltan</button>
+            <button class="filter-btn" id="btn-owned">Tengo</button>
+        </div>
+    </header>
+
+    <main id="album-container">
+        </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        
+        const firebaseConfig = {
+        apiKey: "AIzaSyBSsUvFgR33JwjBjL0X2JTG4AB7jMniJ9A",
+        authDomain: "traker-ee767.firebaseapp.com",
+        projectId: "traker-ee767",
+        storageBucket: "traker-ee767.firebasestorage.app",
+        messagingSenderId: "558427464100",
+        appId: "1:558427464100:web:8a5f9fe86604f1b7c72131"
+        };
+
+
+        // Inicializar Firebase Realtime Database
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const databaseRef = ref(db, 'album_compartido');
+
+        const albumData = [
+            { prefix: 'FWC', total: 9, startAtZero: true },
+            { prefix: 'MEX', total: 20 }, { prefix: 'RSA', total: 20 }, { prefix: 'KOR', total: 20 },
+            { prefix: 'CZE', total: 20 }, { prefix: 'CAN', total: 20 }, { prefix: 'BIH', total: 20 },
+            { prefix: 'QAT', total: 20 }, { prefix: 'SUI', total: 20 }, { prefix: 'BRA', total: 20 },
+            { prefix: 'MAR', total: 20 }, { prefix: 'HAI', total: 20 }, { prefix: 'SCO', total: 20 },
+            { prefix: 'USA', total: 20 }, { prefix: 'PAR', total: 20 }, { prefix: 'AUS', total: 20 },
+            { prefix: 'TUR', total: 20 }, { prefix: 'GER', total: 20 }, { prefix: 'CUW', total: 20 },
+            { prefix: 'CIV', total: 20 }, { prefix: 'ECU', total: 20 }, { prefix: 'NED', total: 20 },
+            { prefix: 'JPN', total: 20 }, { prefix: 'SWE', total: 20 }, { prefix: 'TUN', total: 20 },
+            { prefix: 'BEL', total: 20 }, { prefix: 'EGY', total: 20 }, { prefix: 'IRN', total: 20 },
+            { prefix: 'NZL', total: 20 }, { prefix: 'ESP', total: 20 }, { prefix: 'CPV', total: 20 },
+            { prefix: 'KSA', total: 20 }, { prefix: 'URU', total: 20 }, { prefix: 'FRA', total: 20 },
+            { prefix: 'SEN', total: 20 }, { prefix: 'IRQ', total: 20 }, { prefix: 'NOR', total: 20 },
+            { prefix: 'ARG', total: 20 }, { prefix: 'ALG', total: 20 }, { prefix: 'AUT', total: 20 },
+            { prefix: 'JOR', total: 20 }, { prefix: 'POR', total: 20 }, { prefix: 'COD', total: 20 },
+            { prefix: 'UZB', total: 20 }, { prefix: 'COL', total: 20 }, { prefix: 'ENG', total: 20 },
+            { prefix: 'CRO', total: 20 }, { prefix: 'GHA', total: 20 }, { prefix: 'PAN', total: 20 },
+            { prefix: 'FWC_END', customPrefix: 'FWC', start: 9, end: 19 },
+            { prefix: 'CC', total: 14 }
+        ];
+
+        let savedStickers = {};
+        const stickerElements = {}; // Almacena referencias del DOM para evitar repintadas molestas
+        const container = document.getElementById('album-container');
+        let totalStickers = 0;
+
+        // 1. Crear estructura estática del álbum en el dispositivo
+        function buildAlbumDOM() {
+            container.innerHTML = '';
+            totalStickers = 0;
+
+            albumData.forEach(section => {
+                const row = document.createElement('div');
+                row.className = 'section-row';
+                row.id = `row-${section.prefix}`;
+
+                const name = section.prefix.includes('FWC') ? 'FIFA' : (section.prefix === 'CC' ? 'COCA COLA' : section.prefix);
+                
+                let start = section.startAtZero ? 0 : (section.start || 1);
+                let end = section.startAtZero ? (section.total - 1) : (section.end || section.total);
+                let sectionTotal = (end - start) + 1;
+                totalStickers += sectionTotal;
+
+                const headerDiv = document.createElement('div');
+                headerDiv.className = 'section-header';
+                headerDiv.innerHTML = `
+                    <div class="section-title">${name}</div>
+                    <div class="section-counter" id="count-${section.prefix}">0/${sectionTotal}</div>
+                `;
+                
+                headerDiv.addEventListener('click', () => row.classList.toggle('open'));
+
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'section-content';
+
+                const grid = document.createElement('div');
+                grid.className = 'stickers-grid';
+
+                for (let i = start; i <= end; i++) {
+                    const stickerId = (section.customPrefix || section.prefix) + i;
+                    const displayNum = ((section.customPrefix || section.prefix) === 'FWC' && i === 0) ? '00' : i;
+
+                    const btn = document.createElement('div');
+                    btn.className = 'sticker';
+                    btn.innerText = displayNum;
+                    
+                    // Guardamos la referencia para manipularla rápido en tiempo real
+                    stickerElements[stickerId] = btn;
+                    
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        toggleSticker(stickerId);
+                    });
+
+                    grid.appendChild(btn);
+                }
+
+                contentDiv.appendChild(grid);
+                row.appendChild(headerDiv);
+                row.appendChild(contentDiv);
+                container.appendChild(row);
+            });
+        }
+
+        // 2. Al tocar una figurita, impacta directamente en la nube
+        function toggleSticker(id) {
+            const isOwned = !!savedStickers[id];
+            // Si ya la tengo, la remuevo mandando null (así Firebase ahorra espacio). Si no, la marco como true.
+            set(ref(db, `album_compartido/${id}`), isOwned ? null : true);
+        }
+
+        // 3. Escuchador reactivo en tiempo real (Firebase "onValue")
+        onValue(databaseRef, (snapshot) => {
+            savedStickers = snapshot.val() || {};
+            
+            // Sincronizar clases visuales de cada figurita
+            for (const id in stickerElements) {
+                if (savedStickers[id]) {
+                    stickerElements[id].classList.add('owned');
+                } else {
+                    stickerElements[id].classList.remove('owned');
+                }
+            }
+
+            // Recalcular contadores individuales y visibilidad de países completos/vacíos
+            albumData.forEach(section => {
+                let start = section.startAtZero ? 0 : (section.start || 1);
+                let end = section.startAtZero ? (section.total - 1) : (section.end || section.total);
+                let sectionTotal = (end - start) + 1;
+                
+                let owned = 0;
+                for(let i = start; i <= end; i++) {
+                    let id = (section.customPrefix || section.prefix) + i;
+                    if(savedStickers[id]) owned++;
+                }
+                
+                document.getElementById(`count-${section.prefix}`).innerText = `${owned}/${sectionTotal}`;
+                
+                const rowElement = document.getElementById(`row-${section.prefix}`);
+                if (owned === sectionTotal) {
+                    rowElement.classList.add('completed');
+                    rowElement.classList.remove('empty');
+                } else if (owned === 0) {
+                    rowElement.classList.add('empty');
+                    rowElement.classList.remove('completed');
+                } else {
+                    rowElement.classList.remove('completed');
+                    rowElement.classList.remove('empty');
+                }
+            });
+
+            // Actualizar el progreso general superior
+            const ownedCount = Object.keys(savedStickers).length;
+            const percentage = ((ownedCount / totalStickers) * 100).toFixed(1);
+            document.getElementById('stats-counter').innerText = `Progreso Total: ${ownedCount} / ${totalStickers} (${percentage}%)`;
+        });
+
+        // Configuración de los eventos de los filtros (Modificados para Módulos)
+        function setFilter(type, activeBtnId) {
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(activeBtnId).classList.add('active');
+            
+            document.body.className = '';
+            if (type !== 'all') {
+                document.body.classList.add('filter-' + type);
+            }
+        }
+
+        document.getElementById('btn-all').addEventListener('click', () => setFilter('all', 'btn-all'));
+        document.getElementById('btn-missing').addEventListener('click', () => setFilter('missing', 'btn-missing'));
+        document.getElementById('btn-owned').addEventListener('click', () => setFilter('owned', 'btn-owned'));
+
+        // Arrancar proceso
+        buildAlbumDOM();
+    </script>
+</body>
+</html>
